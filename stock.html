@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=12" />
-  <link rel="stylesheet" href="./interactions.css?v=12" />
+  <link rel="stylesheet" href="./style.css?v=13" />
+  <link rel="stylesheet" href="./interactions.css?v=14" />
 </head>
 <body data-page="detail">
   <div class="shell">
@@ -24,7 +24,7 @@
         <div class="breadth-row" id="breadthRow">市场广度为样本演示，不代表全市场统计。</div>
         <div class="ticker-strip" id="tickerStrip"><div class="ticker-loading">正在连接市场行情…</div></div>
         <section class="search-panel dashboard-search"><div class="search-copy"><div class="search-icon">⌕</div><div><b>选择一只股票开始探索</b><span>输入代码或公司名称，查询美股、A股与港股模拟行情</span></div></div><form id="dashboardSearchForm" class="search-form"><span class="input-search">⌕</span><input id="dashboardSymbolInput" autocomplete="off" placeholder="例如 NVDA、600519、腾讯" maxlength="24"/><button type="submit">查看行情 <span>↗</span></button></form><div class="quick-picks"><span>热门：</span><button data-dashboard-symbol="NVDA">NVDA</button><button data-dashboard-symbol="600519">600519</button><button data-dashboard-symbol="00700">00700</button></div></section>
-        <div class="dashboard-panels"><section class="dashboard-panel"><div class="panel-title"><div><h2>市场排行榜</h2><small>样本涨幅榜 · 模拟数据</small></div><a href="./explore.html">股票探索 →</a></div><div id="rankingRows" class="ranking-rows"><div class="recent-empty">正在加载…</div></div></section><section class="dashboard-panel"><div class="panel-title"><div><h2>行业表现</h2><small>按演示股票聚合 · 不代表全市场</small></div></div><div id="industryRows" class="industry-rows"></div></section><section class="dashboard-panel market-news-panel"><div class="panel-title"><div><h2>市场动态</h2><small>演示资讯摘要</small></div><a href="./news.html">查看资讯 →</a></div><div id="newsPreview" class="news-preview"></div></section></div>
+        <div class="dashboard-panels"><section class="dashboard-panel"><div class="panel-title"><div><h2>市场排行榜</h2><small>样本涨幅榜 · 模拟数据</small></div><a href="./explore.html">股票探索 →</a></div><div id="rankingRows" class="ranking-rows"><div class="recent-empty">正在加载…</div></div></section><section class="dashboard-panel"><div class="panel-title"><div><h2>行业表现</h2><small>按演示股票聚合 · 不代表全市场</small></div></div><div id="industryRows" class="industry-rows"></div></section><section class="dashboard-panel market-news-panel"><div class="panel-title"><div><h2>市场动态</h2><small>公告摘要 · 东方财富</small></div><a href="./news.html">查看资讯 →</a></div><div id="newsPreview" class="news-preview"></div></section></div>
         </div>
         <div class="page-view hidden" id="page-detail"><div class="page-heading detail-page-heading"><div><div class="eyebrow">STOCK DETAIL · MOCK QUOTE</div><h1>个股详情<span class="heading-period"> / Stock Detail</span></h1><p>查看行情、图表和基础指标；数据为模拟演示。</p></div><a id="detailBack" class="outline-button" href="./explore.html">← 返回</a></div><section class="detail-section" id="detailSection"><div class="detail-heading"><div><span class="detail-kicker">STOCK DETAIL</span><h2 id="detailName">正在加载股票信息…</h2></div><div class="detail-actions"><button id="detailWatchToggle" class="outline-button" data-toggle-watch="">☆ 加入自选</button><span class="live-pill mock-pill">MOCK DATA</span></div></div><div class="empty-detail hidden" id="emptyDetail">没有找到这只股票，请返回探索页检查代码。</div><div class="detail-body hidden" id="detailBody"><div class="detail-overview"><div><span class="detail-symbol" id="detailSymbol"></span><strong id="detailPrice"></strong><span class="detail-change" id="detailChange"></span></div><span class="exchange-tag" id="detailExchange"></span></div><div class="chart-wrap"><div class="chart-meta"><span>价格走势 <span>/ MOCK SERIES · 非真实历史时间范围</span></span><div class="range-tabs"><button class="selected">1D</button><button>1W</button><button>1M</button><button>1Y</button></div></div><div id="chart" class="chart"></div><div class="chart-times"><span>09:30</span><span>11:00</span><span>12:30</span><span>14:00</span><span>16:00</span></div></div><div class="stats-grid" id="statsGrid"></div></div></section></div>
         <div class="page-view hidden" id="page-explore">
@@ -46,13 +46,24 @@
         <div class="page-view hidden" id="page-recent">
         <section class="recent-section" id="recent"><div class="section-head"><div><h2>最近浏览 <span class="section-en">/ Recently viewed</span></h2><p>最近查看过的股票会保存在此设备</p></div><button class="clear-recent" id="clearRecent">清空记录</button></div><div class="recent-list" id="recentList"><div class="recent-empty">查看任意股票后，记录会显示在这里。</div></div></section>
         </div>
-        <footer><span>STOCKLENS · MARKET RESEARCH</span><span><i class="footer-dot"></i> 所有行情、指数与资讯均为 Mock 演示数据</span><span>EDUCATIONAL DEMO <b>✳</b></span></footer>
+        <footer><span>STOCKLENS · MARKET RESEARCH</span><span><i class="footer-dot"></i> 行情、指数与研究问答为 Mock；公告、新闻与研报为真实公开信息</span><span>EDUCATIONAL DEMO <b>✳</b></span></footer>
       </section>
     </main>
   </div>
   <div class="toast" id="toast"></div>
   <script src="./config.js"></script>
   <script src="./sidebar.js?v=12"></script>
-  <script src="./app.js?v=12"></script>
+  <script src="./app.js?v=18"></script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+

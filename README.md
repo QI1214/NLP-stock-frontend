@@ -1,6 +1,6 @@
 # StockLens Frontend
 
-使用原生 HTML/CSS/JavaScript 的暗黑金融风演示项目，通过 HTTP API 获取后端 Mock 股票数据。
+使用原生 HTML/CSS/JavaScript 的暗黑金融风项目。A 股代码和公司名支持动态查找；行情仍为 Mock。资讯页聚合东方财富和巨潮资讯的公告、财经新闻与券商研报，可切换清洗前后的文本。
 
 ## 配置后端
 
