@@ -278,30 +278,67 @@
     for (const c of charts.values()) c.resize();
   }
 
+  let newsRequest = 0;
   async function loadNews(token) {
-    const symbol = current;
-    el('stockNewsLink').href = `./news.html?query=${encodeURIComponent(symbol)}`;
-    status('stockNewsStatus', '正在读取相关公告、新闻和研报…');
-    el('stockNewsItems').replaceChildren();
-    try {
-      const response = await fetch(base + `/intel?query=${symbol}&sort=time&limit=5`, {signal:busy.signal});
-      let data = response.ok ? await response.json() : {items: []};
-      if (token !== generation) return;
-      const live = !data.items.length;
-      if (live) {
-        status('stockNewsStatus', '正在查询该股公开公告…');
-        data = await request(`/${symbol}/notices`, busy.signal);
-      }
-      if (token !== generation) return;
-      for (const item of data.items.slice(0, 5)) {
+    const symbol = current, id = ++newsRequest, signal = busy.signal;
+    const active = () => token === generation && id === newsRequest && !signal.aborted;
+    const list = el('stockNewsItems');
+    const labels = {eastmoney_news:'新闻',eastmoney_research:'研报',eastmoney_notice:'公告',cninfo_notice:'公告'};
+    const show = items => {
+      if (!active()) return;
+      list.replaceChildren();
+      for (const item of items) {
+        if (!/^https?:\/\//i.test(item.url)) continue;
         const link = document.createElement('a');
         link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-        link.textContent = `${item.title} · ${item.published_at || '时间未提供'}`;
-        el('stockNewsItems').append(link);
+        link.textContent = `【${labels[item.source] || '公告'}】${item.title} · ${item.published_at || '时间未提供'}`;
+        list.append(link);
       }
-      status('stockNewsStatus', data.items.length ? (live ? `东方财富公告${data.stale ? '（缓存）' : ''} · 点击标题查看原文` : '已存真实资讯 · 点击标题查看原文') : '暂无已存相关资讯，可在资讯页抓取该股票资料。');
-    } catch (error) {
-      if (token === generation) status('stockNewsStatus', '相关资讯暂未加载，可点击“查看全部资讯”重试。', true);
+    };
+    const report = (message, error=false) => {
+      if (active()) status('stockNewsStatus', message, error);
+    };
+    const read = async (path, options={}) => {
+      const response = await fetch(base + path, {...options, signal:AbortSignal.any([signal, AbortSignal.timeout(15000)])});
+      const data = await response.json();
+      if (!response.ok && response.status !== 429) throw Error('资讯服务暂不可用');
+      return data;
+    };
+    el('stockNewsLink').href = './news.html?query=' + symbol;
+    list.replaceChildren();
+    report('正在读取公告、新闻和研报…');
+    let stored = [];
+    try {
+      const initial = await read('/intel/detail', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query:symbol})});
+      if (!active()) return;
+      stored = initial.items || [];
+      show(stored);
+      let job = initial.job;
+      if (!job) throw Error('未提交');
+      if (job.cached) return report('近 15 分钟已更新 · 点击标题查看原文');
+      report('正在后台更新公告、新闻和研报并提取正文…');
+      for (let i=0; i<60 && ['queued','running'].includes(job.state); i++) {
+        await new Promise(resolve => setTimeout(resolve, Math.min(1000+i*500,5000)));
+        if (!active()) return;
+        job = await read('/intel/jobs/' + job.job_id);
+      }
+      if (!active()) return;
+      if (job.state === 'failed') throw Error('更新失败');
+      if (job.state !== 'succeeded') return report('后台仍在抓取，可稍后刷新查看。');
+      const result = await read('/intel/detail?query=' + symbol);
+      if (!active()) return;
+      if (!result.items.length) return report('暂无相关资讯，请稍后刷新。');
+      show(result.items);
+      const partial = job.result.source_errors?.length || job.result.content_errors?.length;
+      report(`已显示 ${result.items.length} 条 · 新增入库 ${job.result.inserted} 条${partial ? ' · 部分来源或正文未获取' : ''} · 点击标题查看原文`);
+    } catch {
+      if (!active()) return;
+      if (stored.length) return report('更新暂未完成，保留已存资讯。',true);
+      try {
+        const data = await request('/'+symbol+'/notices',signal);
+        show(data.items);
+        report(data.items.length ? '资讯库暂不可用，当前仅显示公开公告。' : '暂无相关资讯。',true);
+      } catch { report('资讯暂未加载，请稍后刷新。',true); }
     }
   }
 
@@ -332,16 +369,18 @@
     text('realFlowSnapshot', '');
     text('realQuoteStatus', '正在读取最新报价…'); text('realFeatureSummary', '');
     status('realCompareStatus', '正在匹配股票所属行业…');
+    void loadNews(token);
     await Promise.allSettled([loadQuote(token), loadHistory(token), loadFund(token),
-      matchIndustry(token).then(matched => { if (matched) return loadComparison(token); }), loadNews(token)]);
+      matchIndustry(token).then(matched => { if (matched) return loadComparison(token); })]);
     if (token === generation) loading = false;
   }
 
-  async function refresh() {
+  async function refresh(event) {
     if (!current || el('realRefresh').disabled) return;
     const token = generation;
+    if (event) void loadNews(token);
     el('realRefresh').disabled = true;
-    try { await Promise.allSettled([loadQuote(token), loadHistory(token, true), loadFund(token), loadComparison(token), loadNews(token)]); }
+    try { await Promise.allSettled([loadQuote(token), loadHistory(token, true), loadFund(token), loadComparison(token)]); }
     finally { el('realRefresh').disabled = false; }
   }
 
