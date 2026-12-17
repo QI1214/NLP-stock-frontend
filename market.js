@@ -1,0 +1,379 @@
+/* Shared A-share charts embedded in existing stock detail areas. ECharts is served locally; no CDN dependency at runtime. */
+(() => {
+  'use strict';
+  const root = document.querySelector('#realMarket');
+  if (!root) return;
+  const el = id => document.getElementById(id);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  const base = (window.STOCKLENS_CONFIG?.apiBaseUrl || (local ? 'http://127.0.0.1:8000/api' : '')).replace(/\/+$/, '');
+  const palette = window.StockLensTheme?.palette || {rise:'#fb7185',fall:'#34d399',gold:'#fbbf24',emerald:'#34d399',blue:'#60a5fa',violet:'#a78bfa'};
+  const red = palette.rise, green = palette.fall, gold = palette.gold;
+  const charts = new Map();
+  let current = '', generation = 0, historyRequest = 0, compareRequest = 0;
+  let boardSelection = 0, flowAttempt = 0;
+  let historyData = null, busy = null, quoteTimer = null, auto = false, loading = false, latestQuote = null;
+  const fmt = (v, digits = 2) => v == null ? '—' : Number(v).toLocaleString('zh-CN', {maximumFractionDigits: digits});
+  const signed = v => v == null ? '—' : `${v >= 0 ? '+' : ''}${fmt(v)}%`;
+  const amount = v => v == null ? '—' : Math.abs(v) >= 1e8 ? `${fmt(v / 1e8)} 亿` : `${fmt(v / 1e4)} 万`;
+  const text = (id, value) => { el(id).textContent = value; };
+  const status = (id, message, error = false) => { text(id, message); el(id).classList.toggle('is-error', error); };
+
+  async function request(path, signal) {
+    if (!base) throw Error('请在 config.js 中配置后端地址');
+    const timeout = AbortSignal.timeout(60000);
+    const response = await fetch(base + '/v1/ashares' + path, {signal: signal ? AbortSignal.any([signal, timeout]) : timeout});
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(Error(data.error?.message || `HTTP ${response.status}`),
+      {status:response.status, retryAfter:data.error?.retry_after});
+    if (data.mock !== false) throw Error('行情接口未返回真实数据标识');
+    return data;
+  }
+
+  function chart(id) {
+    if (!window.echarts) throw Error('图表库加载失败，请刷新页面');
+    if (!charts.has(id)) charts.set(id, echarts.init(el(id), null, {renderer: 'canvas'}));
+    charts.get(id).resize();
+    return charts.get(id);
+  }
+
+  function provenance(data) {
+    const source = (data.source || '公开行情').replace(/（备用源）/g, '');
+    return `${source} · 行情截至 ${data.data_as_of || '—'}${data.stale || data.component_stale ? ' · 上次更新数据' : ''}`;
+  }
+
+  function clearChart(id) {
+    if (charts.has(id)) charts.get(id).clear();
+  }
+
+  const axis = typeof window !== 'undefined' && window.StockLensTheme ? window.StockLensTheme.charts.axis : {
+    axisLine: {lineStyle: {color: 'rgba(158,190,229,.18)'}}, axisLabel: {color: '#8fa2bc', fontSize: 10},
+    splitLine: {lineStyle: {color: 'rgba(158,190,229,.075)', type: 'dashed'}}, axisTick: {show: false}
+  };
+  const common = typeof window !== 'undefined' && window.StockLensTheme ? window.StockLensTheme.charts.common : {
+    backgroundColor: '#090f19', animation: false, textStyle: {color: '#b1c1d6', fontFamily: 'system-ui'},
+    tooltip: {trigger: 'axis', axisPointer: {type: 'cross'}, backgroundColor: 'rgba(13,23,37,.91)', borderColor: 'rgba(195,218,248,.15)',
+      textStyle: {color: '#e9f1fc', fontSize: 12}, confine: true, renderMode: 'html', className: 'terminal-chart-tooltip'},
+    legend: {textStyle: {color: '#8fa2bc'}, top: 8, inactiveColor: '#40536b'},
+    toolbox: {right: 10, iconStyle: {borderColor: '#8fa2bc'}, feature: {restore: {}, saveAsImage: {pixelRatio: 2, backgroundColor: '#090f19'}}}
+  };
+
+  function candleOption(data, controls = {}) {
+    const bars = data.items, dates = bars.map(b => b.time);
+    const ma = controls.ma ?? el('realMA').checked, boll = controls.boll ?? el('realBOLL').checked;
+    const oscillator = controls.oscillator || el('realOscillator').value;
+    const line = (name, field, color, yAxisIndex = 0, xAxisIndex = 0) => ({name, type: 'line', data: bars.map(b => b[field]),
+      xAxisIndex, yAxisIndex, symbol: 'none', connectNulls: false, lineStyle: {width: 1.3, color}, itemStyle: {color}});
+    const markers = [];
+    for (const bar of bars) for (const signal of bar.signals || []) {
+      markers.push({name: signal, coord: [bar.time, bar.high], value: signal === '异常放量' ? '量' : signal.includes('涨') ? '涨?' : '跌?',
+        itemStyle: {color: signal === '异常放量' ? gold : signal.includes('涨') ? red : green}});
+    }
+    const series = [{name: 'K线', type: 'candlestick', data: bars.map(b => [b.open, b.close, b.low, b.high]),
+      itemStyle: {color: red, color0: green, borderColor: red, borderColor0: green},
+      markPoint: {symbol: 'pin', symbolSize: 32, label: {fontSize: 10, color: '#111827'}, data: markers}},
+    {name: '成交量(股)', type: 'bar', xAxisIndex: 1, yAxisIndex: 1,
+      data: bars.map(b => ({value: b.volume, itemStyle: {color: b.close >= b.open ? red : green}}))}];
+    if (ma) [[5, gold], [10, palette.blue], [20, palette.violet], [60, palette.emerald]].forEach(([n, c]) => series.push(line(`MA${n}`, `ma${n}`, c)));
+    if (boll) [['BOLL中轨', 'boll_mid', '#a3b6d4'], ['BOLL上轨', 'boll_upper', '#e8a4ca'], ['BOLL下轨', 'boll_lower', '#a4c7e8']].forEach(a => series.push(line(...a)));
+    if (oscillator === 'macd') {
+      series.push({name: 'MACD柱', type: 'bar', xAxisIndex: 2, yAxisIndex: 2,
+        data: bars.map(b => ({value: b.macd, itemStyle: {color: b.macd >= 0 ? red : green}}))},
+      line('DIF', 'dif', gold, 2, 2), line('DEA', 'dea', palette.blue, 2, 2));
+    } else {
+      series.push({...line('RSI14', 'rsi14', palette.violet, 2, 2), markLine: {silent: true, symbol: 'none',
+        data: [{yAxis: 30}, {yAxis: 70}], lineStyle: {color: 'rgba(158,190,229,.3)', type: 'dashed'}}});
+    }
+    return {...common,
+      legend: {...common.legend, type: 'scroll', right: 96},
+      axisPointer: {link: [{xAxisIndex: 'all'}], label: {backgroundColor: '#183b35', color: '#d9fff0'}},
+      grid: [{left: 65, right: 30, top: 46, height: '46%'}, {left: 65, right: 30, top: '58%', height: '13%'},
+        {left: 65, right: 30, top: '76%', height: '14%'}],
+      xAxis: [0, 1, 2].map(i => ({...axis, type: 'category', gridIndex: i, data: dates, boundaryGap: true,
+        axisLabel: {...axis.axisLabel, show: i === 2, hideOverlap: true}, splitLine: {show: false}})),
+      yAxis: [0, 1, 2].map(i => ({...axis, type: 'value', gridIndex: i, scale: i === 0, splitNumber: i === 0 ? 5 : 2,
+        name: i === 0 ? '价格 / CNY' : i === 1 ? '成交量 / 股' : oscillator.toUpperCase(),
+        nameTextStyle: {color: '#8fa2bc', fontSize: 10},
+        ...(i === 2 && oscillator === 'rsi' ? {min: 0, max: 100} : {}),
+        axisLabel: {...axis.axisLabel, formatter: value => i === 1 ? (value >= 1e8 ? `${fmt(value / 1e8, 1)}亿` : `${fmt(value / 1e4, 1)}万`) : fmt(value)}})),
+      dataZoom: [{type: 'inside', xAxisIndex: [0, 1, 2], start: data.period === '1' ? 0 : 65, end: 100},
+        {type: 'slider', xAxisIndex: [0, 1, 2], bottom: 0, height: 21, start: data.period === '1' ? 0 : 65,
+          borderColor: 'rgba(195,218,248,.1)', textStyle: {color: '#8fa2bc'}, fillerColor: 'rgba(52,211,153,.09)', backgroundColor: '#080e17', dataBackground: {lineStyle: {color: '#40536b'}, areaStyle: {color: 'rgba(96,165,250,.04)'}}, selectedDataBackground: {lineStyle: {color: palette.emerald}, areaStyle: {color: 'rgba(52,211,153,.08)'}}, handleStyle: {color: '#142c2a', borderColor: 'rgba(52,211,153,.4)'}}], series};
+  }
+
+  function renderHistory(data, preserveZoom = false) {
+    const c = chart('realCandle');
+    const zoom = preserveZoom ? c.getOption()?.dataZoom : null;
+    c.setOption(candleOption(data), true);
+    if (zoom?.length) c.dispatchAction({type: 'dataZoom', start: zoom[0].start, end: zoom[0].end});
+    status('realChartStatus', provenance(data));
+    text('realDataDetails', [
+      `数据来源：${data.source || '公开行情'}`,
+      `行情截至：${data.data_as_of || '—'}`,
+      `本次获取：${data.fetched_at || '—'}`,
+      '公开行情可能存在延迟，请以行情时间为准。',
+      data.stale || data.component_stale ? '当前展示上次成功更新的数据。' : '',
+      data.fallback ? '本次由腾讯证券提供行情，多源行情已自动接续。' : '',
+      data.cache_warning ? '本次行情已加载，本地缓存暂未保存。' : ''
+    ].filter(Boolean).join('\n'));
+    text('realSignalNote', data.signal_note);
+    const last = data.items.at(-1);
+    text('realFeatureSummary', `MA5 ${fmt(last.ma5)} · MA20 ${fmt(last.ma20)} · RSI14 ${fmt(last.rsi14)} · 20日量比 ${data.period === 'day' ? fmt(last.volume_ratio20) : '仅日线统计'}`);
+    const signals = data.items.flatMap(b => (b.signals || []).map(s => `${b.time} ${s}`)).reverse().slice(0, 8);
+    const noSignalText = data.period !== 'day'
+      ? '分时K线不标注异常放量或涨跌停；切换日K可查看这些信号。'
+      : data.adjust !== 'none'
+        ? '本窗口未见异常放量；涨跌停标注仅支持不复权日K。'
+        : '本窗口未见异常放量、疑似涨停或疑似跌停。';
+    text('realSignals', signals.length ? signals.join('　 /　 ') : noSignalText);
+    text('realExportStatus', `${data.items.length} 根 · ${data.adjust === 'none' ? '不复权' : data.adjust === 'qfq' ? '前复权' : '后复权'} · 红涨绿跌`);
+    c.resize();
+  }
+
+  async function loadHistory(token, preserve = false) {
+    const id = ++historyRequest, symbol = current;
+    let period = el('realPeriod').value, adjust = el('realAdjust').value;
+    if (period === '1') { adjust = 'none'; el('realAdjust').value = 'none'; }
+    el('realAdjust').disabled = period === '1';
+    status('realChartStatus', '正在读取真实行情并计算技术指标…');
+    text('realDataDetails', '正在更新行情数据说明…');
+    if (!preserve) { historyData = null; clearChart('realCandle'); text('realSignals', ''); text('realFeatureSummary', ''); }
+    try {
+      const data = await request(`/${symbol}/history?period=${period}&adjust=${adjust}&limit=320`, busy.signal);
+      if (token !== generation || id !== historyRequest) return;
+      historyData = data; renderHistory(data, preserve);
+
+    } catch (error) {
+      if (token !== generation || id !== historyRequest) return;
+      text('realDataDetails', preserve && historyData ? `当前保留行情截至 ${historyData.data_as_of || '—'} 的数据，请稍后刷新。` : '当前暂无可用行情，请稍后刷新。');
+      status('realChartStatus', preserve && historyData ? '行情暂未更新，当前保留上次行情，请核对日期后使用。' : '行情暂未加载，请稍后点击“刷新行情”重试。', true);
+    }
+  }
+
+  async function loadQuote(token) {
+    try {
+      const data = await request(`/${current}/quote`, busy.signal);
+      if (token !== generation) return;
+      const suffix = data.code.startsWith('6') ? '.SS' : /^(4|8|92)/.test(data.code) ? '.BJ' : '.SZ';
+      latestQuote = {...data, symbol:data.symbol || data.code+suffix, name_zh:data.name, market:'CN', market_name:'A股', currency:'CNY',
+        turnover:data.amount, history:historyData?.items.map(b=>b.close)||[], updated_at:data.data_as_of, data_status:'real', data_source:data.source};
+      if (typeof window.updateEmbeddedQuote === 'function') window.updateEmbeddedQuote(latestQuote);
+      if (typeof window.recordRecent === 'function') window.recordRecent(latestQuote);
+      status('realQuoteStatus', `${provenance(data)} · ${data.note || ''}`);
+    } catch (error) {
+      if (token === generation) status('realQuoteStatus', '最新报价暂未更新，请稍后点击“刷新行情”重试。', true);
+    }
+  }
+
+  async function loadSnapshot(token, attempt) {
+    try {
+      const data = await request(`/${current}/flow-snapshot`, busy.signal);
+      if (token !== generation || attempt !== flowAttempt) return;
+      if (!Number.isFinite(data.net)) throw Error('缺少净流入');
+      text('realFlowSnapshot', `${data.name} · 新浪资金净流入 ${amount(data.net)}元 · 抓取于 ${data.fetched_at.slice(0,16).replace('T',' ')}（与日线主力口径不同）`);
+    } catch {
+      if (token === generation && attempt === flowAttempt) text('realFlowSnapshot', '');
+    }
+  }
+
+  async function loadFund(token, retry = true) {
+    const attempt = ++flowAttempt;
+    void loadSnapshot(token, attempt);
+    status('realFlowStatus', '正在获取真实资金流向…');
+    try {
+      const data = await request(`/${current}/fund-flow`, busy.signal);
+      if (token !== generation || attempt !== flowAttempt) return;
+      const items = data.items.filter(row => Number.isFinite(row.main));
+      if (!items.length) throw Error('暂无有效资金数据');
+      chart('realFlow').setOption({...common, grid: {left: 60, right: 20, top: 45, bottom: 45},
+        xAxis: {...axis, type: 'category', data: items.map(b => b.time)},
+        yAxis: {...axis, type: 'value', name: '净流入 / 万元'},
+        dataZoom: [{type: 'inside', start: 50, end: 100}],
+        series: [{name: '主力净流入', type: 'bar', data: items.map(b => ({value: b.main == null ? null : b.main / 1e4, itemStyle: {color: b.main >= 0 ? red : green}}))},
+          ...[['超大单', 'super_large', gold], ['大单', 'large', palette.blue], ['中单', 'medium', palette.violet], ['小单', 'small', palette.emerald]].map(([name, key, color]) =>
+            ({name, type: 'line', symbol: 'none', data: items.map(b => b[key] == null ? null : b[key] / 1e4), lineStyle: {color, width: 1}, itemStyle: {color}}))]}, true);
+      text('realFlowLatest', `最近交易日 ${items.at(-1).time} · 主力净流入 ${amount(items.at(-1).main)}元`);
+      status('realFlowStatus', `${provenance(data)} · ${data.note}`);
+    } catch (error) {
+      if (token !== generation || attempt !== flowAttempt) return;
+      clearChart('realFlow'); text('realFlowLatest', '');
+      status('realFlowStatus', '东方财富日资金明细暂不可用，可点击“刷新行情”重试。', true);
+      if (retry && (!error.status || error.status === 429 || error.status >= 500) && error.name !== 'AbortError' && typeof setTimeout === 'function') {
+        const delay = Math.min(40, Math.max(1, Number(error.retryAfter) || 5));
+        status('realFlowStatus', `日资金源连接中断，${delay} 秒后自动重试。`);
+        setTimeout(() => {
+          if (token === generation && attempt === flowAttempt) loadFund(token, false);
+        }, delay * 1000 + 200);
+      }
+    }
+  }
+
+  async function loadComparison(token) {
+    const id = ++compareRequest, board = el('realBoard').value;
+    clearChart('realCompare');
+    status('realCompareStatus', '正在按共同交易日对齐个股、沪深300及所选行业…');
+    try {
+      const data = await request(`/${current}/comparison?board=${encodeURIComponent(board)}&limit=320`, busy.signal);
+      if (token !== generation || id !== compareRequest) return;
+      let warning = '';
+      if (board && !data.series.some(series => series.key === 'sector')) {
+        const select = el('realBoard');
+        const name = select.selectedOptions?.[0]?.textContent || board;
+        warning = `“${name}”行业指数暂不可用，仅显示个股与沪深300。 `;
+      }
+      chart('realCompare').setOption({...common, grid: {left: 58, right: 20, top: 45, bottom: 45},
+        xAxis: {...axis, type: 'category', data: data.dates}, yAxis: {...axis, type: 'value', name: '累计涨跌 / %'},
+        dataZoom: [{type: 'inside'}],
+        series: data.series.map((s, i) => ({name: s.name, type: 'line', symbol: 'none', data: s.items,
+          lineStyle: {width: 1.8, color: [palette.emerald, palette.blue, palette.violet][i]}, itemStyle: {color: [palette.emerald, palette.blue, palette.violet][i]}, areaStyle: i === 0 && window.StockLensTheme ? {color: window.StockLensTheme.areaGradient(palette.emerald)} : undefined}))}, true);
+      status('realCompareStatus', warning + `${provenance(data)} · 对比：${data.series.map(series => series.name).join(' / ')} · ${data.note}`, !!warning);
+    } catch (error) {
+      if (token === generation && id === compareRequest) status('realCompareStatus', '相对表现暂未更新，请稍后点击“刷新行情”重试。', true);
+    }
+  }
+
+  async function loadBoards() {
+    try {
+      const data = await request('/boards');
+      for (const board of data.items.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))) {
+        if (Array.from(el('realBoard').options).some(option => option.value === board.code)) continue;
+        const option = document.createElement('option'); option.value = board.code; option.textContent = board.name;
+        el('realBoard').append(option);
+      }
+      el('realBoard').disabled = false;
+    } catch (error) { el('realBoard').options[0].textContent = '行业列表不可用（可刷新重试）'; }
+  }
+
+  async function matchIndustry(token) {
+    const selection = boardSelection;
+    status('realIndustryStatus', '正在匹配所属行业…');
+    try {
+      const data = await request(`/${current}/industry`, busy.signal);
+      if (token !== generation || selection !== boardSelection) return false;
+      if (data.matched && data.board) {
+        const select = el('realBoard');
+        if (!Array.from(select.options).some(option => option.value === data.board)) {
+          const option = document.createElement('option');
+          option.value = data.board; option.textContent = data.name; select.append(option);
+        }
+        select.value = data.board; select.disabled = false;
+        status('realIndustryStatus', `所属行业：${data.name} · 已自动选择 · ${data.source}${data.stale ? ' · 上次更新的分类' : ''}`);
+      } else {
+        status('realIndustryStatus', '暂无明确行业归属，当前仅对比沪深300；可手动选择行业。');
+      }
+    } catch {
+      if (token !== generation || selection !== boardSelection) return false;
+      status('realIndustryStatus', '所属行业暂未匹配，当前仅对比沪深300；可手动选择行业。');
+    }
+    return token === generation && selection === boardSelection;
+  }
+
+  function validCode(symbol) {
+    return /^(?:SH|SZ|BJ)?(?:6\d{5}|00\d{4}|30\d{4}|[48]\d{5}|92\d{4})(?:\.(?:SS|SH|SZ|BJ))?$/i.test(symbol);
+  }
+
+  function showEmbeddedCharts() {
+    root.classList.remove('hidden');
+    const legacy = el(document.body?.dataset.page === 'overview' ? 'legacyInlineChart' : 'legacyDetailChart');
+    legacy?.classList.add('hidden');
+    for (const c of charts.values()) c.resize();
+  }
+
+  async function loadNews(token) {
+    const symbol = current;
+    el('stockNewsLink').href = `./news.html?query=${encodeURIComponent(symbol)}`;
+    status('stockNewsStatus', '正在读取相关公告、新闻和研报…');
+    el('stockNewsItems').replaceChildren();
+    try {
+      const response = await fetch(base + `/intel?query=${symbol}&sort=time&limit=5`, {signal:busy.signal});
+      let data = response.ok ? await response.json() : {items: []};
+      if (token !== generation) return;
+      const live = !data.items.length;
+      if (live) {
+        status('stockNewsStatus', '正在查询该股公开公告…');
+        data = await request(`/${symbol}/notices`, busy.signal);
+      }
+      if (token !== generation) return;
+      for (const item of data.items.slice(0, 5)) {
+        const link = document.createElement('a');
+        link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.textContent = `${item.title} · ${item.published_at || '时间未提供'}`;
+        el('stockNewsItems').append(link);
+      }
+      status('stockNewsStatus', data.items.length ? (live ? `东方财富公告${data.stale ? '（缓存）' : ''} · 点击标题查看原文` : '已存真实资讯 · 点击标题查看原文') : '暂无已存相关资讯，可在资讯页抓取该股票资料。');
+    } catch (error) {
+      if (token === generation) status('stockNewsStatus', '相关资讯暂未加载，可点击“查看全部资讯”重试。', true);
+    }
+  }
+
+  function close() {
+    generation++;
+    busy?.abort(); clearInterval(quoteTimer); auto = false;
+    el('realAuto').checked = false;
+    root.classList.add('hidden');
+    const legacy = el(document.body?.dataset.page === 'overview' ? 'legacyInlineChart' : 'legacyDetailChart');
+    legacy?.classList.remove('hidden');
+    current = ''; latestQuote = null; historyData = null; loading = false;
+    for (const c of charts.values()) c.clear();
+  }
+
+  async function open(symbol, options = {}) {
+    if (!validCode(symbol)) throw Error('请输入有效的六位沪深京 A 股代码');
+    const code = symbol.match(/\d{6}/)[0];
+    showEmbeddedCharts();
+    if (code === current && options.reuseLoaded && (loading || historyData)) return;
+    current = code;
+    busy?.abort(); busy = new AbortController();
+    const token = ++generation;
+    boardSelection++;
+    el('realBoard').value = '';
+    loading = true; historyData = null; latestQuote = null;
+    for (const c of charts.values()) c.clear();
+    text('realFlowLatest', '');
+    text('realFlowSnapshot', '');
+    text('realQuoteStatus', '正在读取最新报价…'); text('realFeatureSummary', '');
+    status('realCompareStatus', '正在匹配股票所属行业…');
+    await Promise.allSettled([loadQuote(token), loadHistory(token), loadFund(token),
+      matchIndustry(token).then(matched => { if (matched) return loadComparison(token); }), loadNews(token)]);
+    if (token === generation) loading = false;
+  }
+
+  async function refresh() {
+    if (!current || el('realRefresh').disabled) return;
+    const token = generation;
+    el('realRefresh').disabled = true;
+    try { await Promise.allSettled([loadQuote(token), loadHistory(token, true), loadFund(token), loadComparison(token), loadNews(token)]); }
+    finally { el('realRefresh').disabled = false; }
+  }
+
+  el('realPeriod').addEventListener('change', () => loadHistory(generation));
+  el('realAdjust').addEventListener('change', () => loadHistory(generation));
+  for (const id of ['realMA', 'realBOLL', 'realOscillator']) el(id).addEventListener('change', () => { if (historyData) renderHistory(historyData, true); });
+  el('realBoard').addEventListener('change', () => {
+    boardSelection++;
+    status('realIndustryStatus', el('realBoard').value ? '当前为手动选择的行业对比。' : '当前仅对比沪深300。');
+    if (current) return loadComparison(generation);
+  });
+  el('realRefresh').addEventListener('click', refresh);
+  el('realAuto').addEventListener('change', () => {
+    auto = el('realAuto').checked; clearInterval(quoteTimer);
+    if (auto) quoteTimer = setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  });
+  el('realFullscreen').addEventListener('click', async () => {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); else await el('realChartPanel').requestFullscreen(); }
+    catch { status('realChartStatus', '浏览器暂不支持全屏，可使用图表缩放和图片导出'); }
+  });
+  el('realCSV').addEventListener('click', () => {
+    if (!historyData) return;
+    const keys = ['time', 'open', 'close', 'high', 'low', 'volume', 'amount', 'ma5', 'ma10', 'ma20', 'ma60', 'boll_upper', 'boll_mid', 'boll_lower', 'dif', 'dea', 'macd', 'rsi14', 'volume_ratio20'];
+    const rows = [keys.join(','), ...historyData.items.map(b => keys.map(k => b[k] ?? '').join(','))];
+    const blob = new Blob(['\ufeff' + rows.join('\r\n')], {type: 'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `${current}_${historyData.period}_${historyData.adjust}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  new ResizeObserver(() => { for (const c of charts.values()) c.resize(); }).observe(root);
+  document.addEventListener('fullscreenchange', () => { for (const c of charts.values()) c.resize(); });
+  window.addEventListener('pagehide', () => { clearInterval(quoteTimer); busy?.abort(); });
+  window.addEventListener('pageshow', event => { if (event.persisted && current) { busy = new AbortController(); if (auto) quoteTimer = setInterval(() => { if (!document.hidden) refresh(); }, 30000); refresh(); } });
+  window.StockLensMarket = {open, close, validCode, candleOption, get latestQuote(){return latestQuote}};
+  loadBoards();
+})();
