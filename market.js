@@ -278,21 +278,29 @@
     for (const c of charts.values()) c.resize();
   }
 
-  let newsRequest = 0;
+  let newsRequest = 0, displayedReport = null;
   async function loadNews(token) {
     const symbol = current, id = ++newsRequest, signal = busy.signal;
     const active = () => token === generation && id === newsRequest && !signal.aborted;
-    window.FusionLab?.reset();
     const panel = el('fusionDays');
-    panel.replaceChildren();
-    text('fusionSummary','正在匹配资讯与已收盘日线…');
+    if (displayedReport?.symbol !== symbol) {
+      displayedReport = null;
+      window.FusionLab?.reset();
+      panel.replaceChildren();
+      text('fusionSummary','正在匹配资讯与已收盘日线…');
+    }
     let revision = 0;
     async function analyze() {
       const version = ++revision;
       try {
         const data = await request('/'+symbol+'/report',signal);
         if (!active() || version !== revision) return;
-        text('fusionSummary',data.summary);
+        const previous = displayedReport;
+        const rowRevisions = data.rows.map(row => row.revision).join(',');
+        const summary = data.summary + (data.stale ? ` · 行情源暂不可用，使用截至 ${data.data_as_of || '未知日期'} 的缓存` : '');
+        text('fusionSummary',summary);
+        displayedReport = {symbol, rowRevisions, summary};
+        if (previous && rowRevisions === previous.rowRevisions) return;
         window.FusionLab?.render(data.rows, symbol, base);
         panel.replaceChildren();
         for (const row of data.rows) {
@@ -312,9 +320,13 @@
           panel.append(group);
         }
       } catch {
-        if (active() && version === revision) text('fusionSummary','研判暂不可用，请稍后刷新行情。');
+        if (!active() || version !== revision) return;
+        text('fusionSummary', displayedReport
+          ? displayedReport.summary + ' · 更新失败，保留上次研判。'
+          : '研判暂不可用，请稍后刷新行情。');
       }
     }
+    void analyze();
     const list = el('stockNewsItems');
     const labels = {eastmoney_news:'新闻',eastmoney_research:'研报',eastmoney_notice:'公告',cninfo_notice:'公告'};
     const show = items => {
@@ -334,7 +346,7 @@
     const read = async (path, options={}) => {
       const response = await fetch(base + path, {...options, signal:AbortSignal.any([signal, AbortSignal.timeout(15000)])});
       const data = await response.json();
-      if (!response.ok && response.status !== 429) throw Error('资讯服务暂不可用');
+      if (!response.ok && !(path === '/intel/detail' && Array.isArray(data.items))) throw Error('资讯服务暂不可用');
       return data;
     };
     el('stockNewsLink').href = './news.html?query=' + symbol;
@@ -347,8 +359,10 @@
       stored = initial.items || [];
       show(stored);
       let job = initial.job;
-      if (!job) throw Error('未提交');
-      if (job.cached || stored.length) void analyze();
+      if (!job) {
+        if (initial.error?.message) return report(initial.error.message + (stored.length ? ' · 显示已存资讯' : ''),true);
+        throw Error('未提交');
+      }
       if (job.cached) return report('近 15 分钟已更新 · 点击标题查看原文');
       report('正在后台更新公告、新闻和研报并提取正文…');
       for (let i=0; i<60 && ['queued','running'].includes(job.state); i++) {
@@ -365,10 +379,10 @@
       if (!result.items.length) return report('暂无相关资讯，请稍后刷新。');
       show(result.items);
       const partial = job.result.source_errors?.length || job.result.content_errors?.length;
-      report(`已显示 ${result.items.length} 条 · 新增入库 ${job.result.inserted} 条${partial ? ' · 部分来源或正文未获取' : ''} · 点击标题查看原文`);
+      const persistence = job.persistence_warning ? ' · ' + job.persistence_warning : '';
+      report(`已显示 ${result.items.length} 条 · 新增入库 ${job.result.inserted} 条${partial ? ' · 部分来源或正文未获取' : ''}${persistence} · 点击标题查看原文`);
     } catch {
       if (!active()) return;
-      if (!revision) void analyze();
       if (stored.length) return report('更新暂未完成，保留已存资讯。',true);
       try {
         const data = await request('/'+symbol+'/notices',signal);
@@ -380,6 +394,7 @@
 
   function close() {
     window.FusionLab?.reset();
+    displayedReport = null;
     generation++;
     busy?.abort(); clearInterval(quoteTimer); auto = false;
     el('realAuto').checked = false;

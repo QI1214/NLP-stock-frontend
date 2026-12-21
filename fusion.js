@@ -30,10 +30,15 @@
       `共 ${events.length} 条，${events.filter(e=>!e.score).length} 条为零分。`];
   }
 
-  let session;
-  function reset() {
+  let session, cloudRequest;
+  function cancelAnalysis() {
+    cloudRequest?.abort();
+    cloudRequest=null;
     session?.destroy();
     session=null;
+  }
+  function reset() {
+    cancelAnalysis();
     document.getElementById('fusionLab').replaceChildren();
   }
   function render(rows, symbol, base) {
@@ -48,8 +53,7 @@
     const body=node('div');
     root.append(header,body);
     function draw() {
-      session?.destroy();
-      session=null;
+      cancelAnalysis();
       const row=rows[select.selectedIndex];
       body.replaceChildren();
       const graph=node('div','','fl-graph');
@@ -90,16 +94,18 @@
       cloud.type='button';
       controls.append(node('strong','多空辩论'),mode,button,cloud);
       cloud.onclick=async()=>{
+        const request=new AbortController();
+        cloudRequest=request;
         cloud.disabled=button.disabled=true;
         mode.textContent='DeepSeek 多头陈述、空头反驳、评审总结生成中…';
         try {
           const response=await fetch(base+'/v2/research/debate',{
             method:'POST',headers:{'Content-Type':'application/json'},
-            signal:AbortSignal.timeout(90000),
+            signal:AbortSignal.any([request.signal,AbortSignal.timeout(90000)]),
             body:JSON.stringify({symbol,day:row.day,revision:row.revision})
           });
           const data=await response.json();
-          if(!cloud.isConnected) return;
+          if(request.signal.aborted || !cloud.isConnected) return;
           if(!response.ok || !Array.isArray(data.replies) || data.replies.length!==3) {
             mode.textContent=(data.error?.message||'服务暂不可用')+'，保留当前观点';
             return;
@@ -108,8 +114,9 @@
           mode.textContent='DeepSeek · '+(data.cached?'缓存结果':'三轮辩论')+' · 请核实观点';
           cloud.hidden=button.hidden=true;
         } catch {
-          mode.textContent='云端请求未完成，保留当前观点';
+          if(!request.signal.aborted && cloud.isConnected) mode.textContent='云端请求未完成，保留当前观点';
         } finally {
+          if(cloudRequest===request) cloudRequest=null;
           cloud.disabled=button.disabled=false;
         }
       };
