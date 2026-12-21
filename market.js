@@ -282,6 +282,39 @@
   async function loadNews(token) {
     const symbol = current, id = ++newsRequest, signal = busy.signal;
     const active = () => token === generation && id === newsRequest && !signal.aborted;
+    window.FusionLab?.reset();
+    const panel = el('fusionDays');
+    panel.replaceChildren();
+    text('fusionSummary','正在匹配资讯与已收盘日线…');
+    let revision = 0;
+    async function analyze() {
+      const version = ++revision;
+      try {
+        const data = await request('/'+symbol+'/report',signal);
+        if (!active() || version !== revision) return;
+        text('fusionSummary',data.summary);
+        window.FusionLab?.render(data.rows, symbol, base);
+        panel.replaceChildren();
+        for (const row of data.rows) {
+          const group = document.createElement('details');
+          const heading = document.createElement('summary');
+          heading.style.cursor = 'pointer';
+          heading.textContent = `${row.day}　情绪 ${row.sentiment}　涨跌 ${row.change}%　距 MA5 ${row.gap == null ? '—' : row.gap+'%'}　· ${row.events.length} 条`;
+          group.append(heading);
+          for (const event of row.events) {
+            const link = document.createElement('a');
+            if (/^https?:\/\//i.test(event.url)) link.href = event.url;
+            link.target = '_blank'; link.rel = 'noopener noreferrer';
+            link.style.cssText = 'display:block;font-size:13px;padding:4px 12px;color:inherit';
+            link.textContent = `${event.published} · ${event.title}　${event.score > 0 ? '+' : ''}${event.score} 分 · ${event.hits.join('、') || '无命中'}`;
+            group.append(link);
+          }
+          panel.append(group);
+        }
+      } catch {
+        if (active() && version === revision) text('fusionSummary','研判暂不可用，请稍后刷新行情。');
+      }
+    }
     const list = el('stockNewsItems');
     const labels = {eastmoney_news:'新闻',eastmoney_research:'研报',eastmoney_notice:'公告',cninfo_notice:'公告'};
     const show = items => {
@@ -315,6 +348,7 @@
       show(stored);
       let job = initial.job;
       if (!job) throw Error('未提交');
+      if (job.cached || stored.length) void analyze();
       if (job.cached) return report('近 15 分钟已更新 · 点击标题查看原文');
       report('正在后台更新公告、新闻和研报并提取正文…');
       for (let i=0; i<60 && ['queued','running'].includes(job.state); i++) {
@@ -325,6 +359,7 @@
       if (!active()) return;
       if (job.state === 'failed') throw Error('更新失败');
       if (job.state !== 'succeeded') return report('后台仍在抓取，可稍后刷新查看。');
+      void analyze();
       const result = await read('/intel/detail?query=' + symbol);
       if (!active()) return;
       if (!result.items.length) return report('暂无相关资讯，请稍后刷新。');
@@ -333,6 +368,7 @@
       report(`已显示 ${result.items.length} 条 · 新增入库 ${job.result.inserted} 条${partial ? ' · 部分来源或正文未获取' : ''} · 点击标题查看原文`);
     } catch {
       if (!active()) return;
+      if (!revision) void analyze();
       if (stored.length) return report('更新暂未完成，保留已存资讯。',true);
       try {
         const data = await request('/'+symbol+'/notices',signal);
@@ -343,6 +379,7 @@
   }
 
   function close() {
+    window.FusionLab?.reset();
     generation++;
     busy?.abort(); clearInterval(quoteTimer); auto = false;
     el('realAuto').checked = false;

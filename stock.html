@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./style.css?v=14" />
   <link rel="stylesheet" href="./interactions.css?v=19" />
   <link rel="stylesheet" href="./market.css?v=4" />
+  <link rel="stylesheet" href="./fusion.css?v=1" />
 </head>
 <body data-page="detail">
   <div class="shell">
@@ -46,6 +47,13 @@
     <section class="real-panel"><div class="real-panel-heading"><h3>资金流向<span>CAPITAL FLOW</span></h3></div><div id="realFlowSnapshot" class="market-status"></div><p id="realFlowLatest" class="real-feature-summary"></p><div id="realFlow" class="secondary-chart" role="img" aria-label="主力、大单及小单资金流向"></div><p id="realFlowStatus" class="market-status" aria-live="polite"></p></section>
     <section class="real-panel"><div class="real-panel-heading"><h3>相对表现<span>RELATIVE STRENGTH</span></h3><label aria-label="选择对比行业"><select id="realBoard" disabled><option value="">仅对比沪深300</option></select></label></div><p id="realIndustryStatus" class="market-status" aria-live="polite"></p><div id="realCompare" class="secondary-chart" role="img" aria-label="个股与沪深300及所选行业的累计涨跌对比"></div><p id="realCompareStatus" class="market-status" aria-live="polite"></p></section>
   </div>
+<section class="real-panel" style="line-height:1.8">
+<div class="real-panel-heading"><h3>综合研判<span>文本情绪 × 日线行情</span></h3></div>
+<p id="fusionSummary" role="status"></p>
+<div id="fusionLab"></div>
+<div id="fusionDays" style="max-height:340px;overflow:auto"></div>
+<details style="font-size:13px;margin-top:12px"><summary style="cursor:pointer">评分与时间对齐规则</summary>最近 500 条资讯与近 20 个已收盘交易日配对。北京时间 15 点起或时间不明的资讯顺延至下一交易日，休市日顺延。标题命中正负词计 ±2 分，正文或摘要前 600 字计 ±1 分，同词只计一次，忽略直接否定词组。单篇限 ±3 分，当日均分除以 3 再乘 100。零分也可能代表未命中。采用不复权日线，仅描述同期关系，不能证明因果或预测涨跌。</details>
+</section>
 <section class="real-panel"><div class="real-panel-heading"><h3>相关资讯<span>COMPANY NEWS</span></h3><a id="stockNewsLink" class="outline-button" href="./news.html">查看全部资讯 →</a></div><p id="stockNewsStatus" class="market-status" role="status"></p><div id="stockNewsItems" class="saved-history"></div></section>
 </section>
 <div class="stats-grid" id="statsGrid"></div></div></section></div>
@@ -77,19 +85,9 @@
   <script src="./theme.js?v=1"></script>
   <script src="./sidebar.js?v=16"></script>
   <script src="./vendor/echarts.min.js"></script>
-  <script src="./market.js?v=18"></script>
+  <script src="./fusion.js?v=2"></script>
+  <script src="./market.js?v=21"></script>
   <script src="./data-transfer.js?v=1"></script>
   <script src="./app.js?v=35"></script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-

@@ -1,0 +1,23 @@
+#fusionLab {container-type:inline-size;font-size:14px;overflow-wrap:anywhere}
+.fl-head,.fl-graph,.fl-cards {display:flex;align-items:center;gap:12px;margin:16px 0;flex-wrap:wrap}
+.fl-head select {margin-left:auto;padding:6px 12px;border-radius:8px;color:inherit;background:transparent;border:1px solid #829bb866}
+.fl-head option {color:#132637;background:white}
+.fl-graph,.fl-cards {display:grid;grid-template-columns:2fr 1fr 1fr;gap:32px}
+.fl-events {max-height:156px;overflow:auto;min-width:0}
+.fl-events button,.fl-node,.fl-cards>div {background:#829bb810;border:1px solid #829bb842;border-radius:10px;padding:12px;color:inherit}
+.fl-events button {display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;cursor:pointer;margin:3px 0}
+.fl-events button[aria-pressed=true] {border-color:#22b89b;background:#22b89b19}
+.fl-node {position:relative;text-align:center}
+.fl-node strong {display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.fl-node:before {content:"";position:absolute;left:-33px;top:50%;width:32px;border-top:2px dotted #829bb8}
+.fl-evidence {font-size:13px;padding:8px 0}
+.fl-evidence a {color:inherit;text-decoration:underline}
+.fl-cards {grid-template-columns:repeat(3,1fr);align-items:stretch;gap:10px}
+.fl-cards>div {border-top:3px solid #ed8566}
+.fl-cards>div:nth-child(2){border-top-color:#27ba98}
+.fl-cards>div:last-child{border-top-color:#859ddd}
+.fl-cards p {margin:6px 0;font-size:13px}
+@container (max-width:640px) {
+ .fl-graph,.fl-cards {grid-template-columns:1fr}
+ .fl-node:before {top:-33px;left:50%;height:32px;width:0;border-left:2px dotted #829bb8}
+}
