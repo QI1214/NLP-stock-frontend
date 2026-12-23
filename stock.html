@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./style.css?v=14" />
   <link rel="stylesheet" href="./interactions.css?v=19" />
   <link rel="stylesheet" href="./market.css?v=4" />
-  <link rel="stylesheet" href="./fusion.css?v=1" />
+  <link rel="stylesheet" href="./fusion.css?v=2" />
 </head>
 <body data-page="detail">
   <div class="shell">
@@ -30,7 +30,7 @@
         <div class="dashboard-panels"><section class="dashboard-panel"><div class="panel-title"><div><h2>股票排行榜</h2><small>A股全市场涨跌榜 · 美港股为目录样本</small></div><a href="./explore.html">股票探索 →</a></div><label class="data-note">排序 <select id="rankingType"><option value="gainers">涨幅榜</option><option value="losers">跌幅榜</option></select></label><p id="rankingStatus" class="data-note" role="status"></p><div id="rankingRows" class="ranking-rows"><div class="recent-empty">正在加载…</div></div></section><section class="dashboard-panel"><div class="panel-title"><div><h2>行业表现</h2><small>按关注样本聚合 · 不代表全市场</small></div></div><div id="industryRows" class="industry-rows"></div></section><section class="dashboard-panel market-news-panel"><div class="panel-title"><div><h2>市场动态</h2><small>公告摘要 · 东方财富</small></div><a href="./news.html">查看资讯 →</a></div><div id="newsPreview" class="news-preview"></div></section></div>
         </div>
         <div class="page-view hidden" id="page-detail"><div class="page-heading detail-page-heading"><div><div class="eyebrow">STOCK DETAIL · QUOTE</div><h1>个股详情<span class="heading-period"> / Stock Detail</span></h1><p>查看行情、图表和基础指标；美股和港股仅覆盖目录样本，行情可能延迟。</p></div><a id="detailBack" class="outline-button" href="./explore.html">← 返回</a></div>
-<section class="detail-section" id="detailSection"><div class="detail-heading"><div><span class="detail-kicker">STOCK DETAIL</span><h2 id="detailName">正在加载股票信息…</h2></div><div class="detail-actions"><button id="detailWatchToggle" class="outline-button" data-toggle-watch="">☆ 加入自选</button><span id="detailDataBadge" class="live-pill mock-pill">行情</span></div></div><div class="empty-detail hidden" id="emptyDetail">没有找到这只股票，请返回探索页检查代码。</div><div class="detail-body hidden" id="detailBody"><div class="detail-overview"><div><span class="detail-symbol" id="detailSymbol"></span><strong id="detailPrice"></strong><span class="detail-change" id="detailChange"></span></div><span class="exchange-tag" id="detailExchange"></span></div><div id="legacyDetailChart"><div class="chart-wrap"><div class="chart-meta"><span>价格走势 <span>/ 前复权日线 · 交易日</span></span><div class="range-tabs"><button>5日</button><button>10日</button><button class="selected">20日</button><button>60日</button></div></div><div id="chart" class="chart"></div><div class="chart-times"><span>09:30</span><span>11:00</span><span>12:30</span><span>14:00</span><span>16:00</span></div></div></div><section id="realMarket" class="real-market hidden" aria-label="个股K线与技术指标"><p id="realQuoteStatus" class="market-status" aria-live="polite"></p>
+<section class="detail-section" id="detailSection"><div class="detail-heading"><div><span class="detail-kicker">STOCK DETAIL</span><h2 id="detailName">正在加载股票信息…</h2></div><div class="detail-actions"><a class="fl-jump" href="#fusionDebate">多空辩论 ↓</a><button id="detailWatchToggle" class="outline-button" data-toggle-watch="">☆ 加入自选</button><span id="detailDataBadge" class="live-pill mock-pill">行情</span></div></div><div class="empty-detail hidden" id="emptyDetail">没有找到这只股票，请返回探索页检查代码。</div><div class="detail-body hidden" id="detailBody"><div class="detail-overview"><div><span class="detail-symbol" id="detailSymbol"></span><strong id="detailPrice"></strong><span class="detail-change" id="detailChange"></span></div><span class="exchange-tag" id="detailExchange"></span></div><div id="legacyDetailChart"><div class="chart-wrap"><div class="chart-meta"><span>价格走势 <span>/ 前复权日线 · 交易日</span></span><div class="range-tabs"><button>5日</button><button>10日</button><button class="selected">20日</button><button>60日</button></div></div><div id="chart" class="chart"></div><div class="chart-times"><span>09:30</span><span>11:00</span><span>12:30</span><span>14:00</span><span>16:00</span></div></div></div><section id="realMarket" class="real-market hidden" aria-label="个股K线与技术指标"><p id="realQuoteStatus" class="market-status" aria-live="polite"></p>
   <section id="realChartPanel" class="real-panel">
     <div class="real-panel-heading"><h3>量价与趋势<span>PRICE ACTION</span></h3><div class="market-tools"><label><input id="realAuto" type="checkbox">30 秒刷新</label><button id="realRefresh" class="outline-button" type="button">刷新行情</button><span id="realExportStatus"></span><button id="realCSV" class="outline-button" type="button">导出 CSV</button><button id="realFullscreen" class="outline-button" type="button">⛶ 全屏</button></div></div>
     <div class="chart-controls"><label>周期<select id="realPeriod"><option value="day">日 K</option><option value="1">1 分钟 / 分时</option><option value="5">5 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">60 分钟</option></select></label><label>价格<select id="realAdjust"><option value="none">不复权</option><option value="qfq">前复权</option><option value="hfq">后复权</option></select></label><label><input id="realMA" type="checkbox" checked>MA 5/10/20/60</label><label><input id="realBOLL" type="checkbox" checked>BOLL 20,2</label><label>副图<select id="realOscillator"><option value="macd">MACD 12,26,9</option><option value="rsi">RSI 14</option></select></label></div>
@@ -48,8 +48,10 @@
     <section class="real-panel"><div class="real-panel-heading"><h3>相对表现<span>RELATIVE STRENGTH</span></h3><label aria-label="选择对比行业"><select id="realBoard" disabled><option value="">仅对比沪深300</option></select></label></div><p id="realIndustryStatus" class="market-status" aria-live="polite"></p><div id="realCompare" class="secondary-chart" role="img" aria-label="个股与沪深300及所选行业的累计涨跌对比"></div><p id="realCompareStatus" class="market-status" aria-live="polite"></p></section>
   </div>
 <section class="real-panel" style="line-height:1.8">
-<div class="real-panel-heading"><h3>综合研判<span>文本情绪 × 日线行情</span></h3></div>
+<div class="real-panel-heading"><h3>综合研判<span>文本情绪 × 日线行情</span></h3><div id="fusionDate"></div></div>
 <p id="fusionSummary" role="status"></p>
+<div id="fusionSelectedSummary" role="status"></div>
+<h4 id="fusionDebate" tabindex="-1">多空辩论</h4>
 <div id="fusionLab"></div>
 <div id="fusionDays" style="max-height:340px;overflow:auto"></div>
 <details style="font-size:13px;margin-top:12px"><summary style="cursor:pointer">评分与时间对齐规则</summary>最近 500 条资讯与近 20 个已收盘交易日配对。公告优先用源记录的发布时间。北京时间 15 点起或只有日期的资讯顺延至下一交易日，休市日顺延。标题命中正负词计 ±2 分，正文或摘要前 600 字计 ±1 分，同词只计一次，忽略直接否定词组。单篇限 ±3 分，当日均分除以 3 再乘 100。零分也可能代表未命中。采用不复权日线，优先使用行情源的涨跌幅，缺失时按相邻收盘价计算。研判描述同期关联。</details>
@@ -85,7 +87,7 @@
   <script src="./theme.js?v=1"></script>
   <script src="./sidebar.js?v=16"></script>
   <script src="./vendor/echarts.min.js"></script>
-  <script src="./fusion.js?v=4"></script>
+  <script src="./fusion.js?v=5"></script>
   <script src="./market.js?v=24"></script>
   <script src="./data-transfer.js?v=1"></script>
   <script src="./app.js?v=35"></script>

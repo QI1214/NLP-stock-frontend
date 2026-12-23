@@ -21,3 +21,14 @@
  .fl-graph,.fl-cards {grid-template-columns:1fr}
  .fl-node:before {top:-33px;left:50%;height:32px;width:0;border-left:2px dotted #829bb8}
 }
+
+.fl-jump {color:var(--green);text-decoration:none;font-size:14px}
+.fl-jump:hover {text-decoration:underline}
+.detail-heading:not(:has(~ .detail-body #realMarket:not(.hidden))):not(:has(~ #realMarket:not(.hidden))) .fl-jump {display:none}
+#fusionDebate {scroll-margin-top:90px;margin:18px 0 4px}
+.fl-date {display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.fl-date select {font:inherit;border-radius:6px;padding:4px 8px;color:inherit;background:transparent}
+.fl-date option {color:#132637;background:white}
+.fl-head .fl-start {background:#65dfbd;color:#08271f;border-color:#65dfbd;font-weight:700}
+.fl-more summary {cursor:pointer;font-size:13px}
+.fl-more button {margin-top:6px}
