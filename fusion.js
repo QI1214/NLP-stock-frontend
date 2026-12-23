@@ -97,7 +97,7 @@
         const request=new AbortController();
         cloudRequest=request;
         cloud.disabled=button.disabled=true;
-        mode.textContent='AICodeMirror Codex 多头陈述、空头反驳、评审总结生成中…';
+        mode.textContent='DeepSeek 多头陈述、空头反驳、评审总结生成中…';
         try {
           const response=await fetch(base+'/v2/research/debate',{
             method:'POST',headers:{'Content-Type':'application/json'},
@@ -111,7 +111,7 @@
             return;
           }
           texts.forEach((p,i)=>p.textContent=data.replies[i]);
-          mode.textContent='AICodeMirror Codex · '+(data.cached?'缓存结果':'三轮辩论')+' · 请核实观点';
+          mode.textContent='DeepSeek · '+(data.cached?'缓存结果':'三轮辩论')+' · 请核实观点';
           cloud.hidden=button.hidden=true;
         } catch {
           if(!request.signal.aborted && cloud.isConnected) mode.textContent='云端请求未完成，保留当前观点';
