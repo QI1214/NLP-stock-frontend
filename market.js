@@ -132,8 +132,10 @@
   async function loadHistory(token, preserve = false) {
     const id = ++historyRequest, symbol = current;
     let period = el('realPeriod').value, adjust = el('realAdjust').value;
-    if (period === '1') { adjust = 'none'; el('realAdjust').value = 'none'; }
-    el('realAdjust').disabled = period === '1';
+    const intraday = period !== 'day';
+    if (intraday) { adjust = 'none'; el('realAdjust').value = 'none'; }
+    el('realAdjust').disabled = intraday;
+    [...el('realAdjust').options].forEach(option => { option.disabled = intraday && option.value !== 'none'; });
     status('realChartStatus', '正在加载行情和技术指标…');
     text('realDataDetails', '正在更新行情数据说明…');
     if (!preserve) { historyData = null; clearChart('realCandle'); text('realSignals', ''); text('realFeatureSummary', ''); }
