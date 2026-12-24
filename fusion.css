@@ -25,10 +25,28 @@
 .fl-jump {color:var(--green);text-decoration:none;font-size:14px}
 .fl-jump:hover {text-decoration:underline}
 .detail-heading:not(:has(~ .detail-body #realMarket:not(.hidden))):not(:has(~ #realMarket:not(.hidden))) .fl-jump {display:none}
-#fusionDebate {scroll-margin-top:90px;margin:18px 0 4px}
 .fl-date {display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 .fl-date select {font:inherit;border-radius:6px;padding:4px 8px;color:inherit;background:transparent}
 .fl-date option {color:#132637;background:white}
+#fusionLab [hidden] {display:none}
 .fl-head .fl-start {background:#65dfbd;color:#08271f;border-color:#65dfbd;font-weight:700}
 .fl-more summary {cursor:pointer;font-size:13px}
 .fl-more button {margin-top:6px}
+#fusionDebate {line-height:1.8;scroll-margin-top:calc(var(--topbar-height) + 16px)}
+#fusionEvidence {scroll-margin-top:calc(var(--topbar-height) + 16px)}
+#fusionDebate h4 {margin:20px 0 6px;font-size:15px}
+#fusionSummary,#fusionSelectedSummary {font-size:14px;color:var(--text-secondary);margin:0}
+#fusionLab .fl-head {margin:8px 0 14px}
+#fusionLab .fl-head small {font-size:12px;color:var(--muted)}
+#fusionLab .fl-sources {font-size:13px;color:var(--mint);margin-left:auto;text-decoration:none}
+.fl-sources:hover,.fl-sources:focus-visible {text-decoration:underline}
+.fl-history {border-top:1px solid var(--line);margin-top:16px;padding-top:12px;font-size:13px}
+.fl-history summary {cursor:pointer}
+.fl-jump {white-space:nowrap;font-weight:600}
+.detail-actions {flex-wrap:wrap}
+#fusionDebate .real-panel-heading {flex-wrap:wrap;gap:12px}
+@container (max-width:640px) {
+  #fusionLab .fl-sources {margin-left:0}
+  .fl-head {gap:8px 14px}
+  .fl-head small {flex-basis:100%;order:3}
+}

@@ -21,11 +21,11 @@
       return facts;
     });
     const views=sides.map((facts,i)=>{
-      if(!facts.length) return '当日未找到支持本方的方向性证据，暂不作判断。';
+      if(!facts.length) return '当日资讯与行情中缺少支持这一方向的信号。';
       const counter=sides[1-i];
-      return facts.join('，')+'。'+(counter.length?'需要回应的反证是，'+counter.at(-1)+'。':'缺少相反信号，仍需更多交易日验证。');
+      return facts.join('，')+'。'+(counter.length?'相反信号为'+counter.at(-1)+'。':'缺少相反信号，仍需更多交易日验证。');
     });
-    const relation=s*c<0?'情绪与价格背离，当日表现未印证文本方向。':s*c>0?'情绪和价格同向，仍无法确定是哪条事件影响了行情。':'情绪或价格没有明确方向，无法判断二者是否一致。';
+    const relation=s*c<0?'资讯情绪与当日涨跌背离。':s*c>0?'情绪和价格同向，仍无法确定是哪条事件影响了行情。':'情绪或价格没有明确方向，无法判断二者是否一致。';
     return [...views,relation+(g!=null && g*c<0?'当日涨跌与均线位置方向相反，短期信号存在分歧。':'')+
       `共 ${events.length} 条，${events.filter(e=>!e.score).length} 条为零分。`];
   }
@@ -88,7 +88,7 @@
       });
       focus(row.events[0],0);
       const hub=node('div','','fl-node');
-      hub.append(node('small',row.events.length+' 条资讯 · 日情绪'),node('strong',String(row.sentiment)));
+      hub.append(node('small',row.events.length+' 条资讯 · 情绪指数'),node('strong',String(row.sentiment)));
       const price=node('div','','fl-node');
       price.append(node('small','同期涨跌'),node('strong',pct(row.change)),node('small','距 MA5 '+pct(row.gap)));
       graph.append(events,hub,price);
@@ -98,8 +98,8 @@
         box.append(node('strong',roles[i]),p); cards.append(box); return p;
       });
       const controls=node('div','','fl-head');
-      const mode=node('small','本地规则推演');
-      const button=node('button','生成浏览器 AI 辩论','outline-button');
+      const mode=node('small','基于文本评分、涨跌幅与均线的规则分析');
+      const button=node('button','使用浏览器本机模型','outline-button');
       button.type='button';
       const cloud=node('button','开始 AI 辩论','outline-button');
       cloud.type='button';
@@ -107,12 +107,15 @@
       more.append(node('summary','更多方式'),button);
       cloud.className='outline-button fl-start';
       mode.setAttribute('role','status');
-      controls.append(cloud,mode,more);
+      const sources=node('a',`查看当日资讯（${row.events.length}）↓`,'fl-sources');
+      sources.href='#fusionEvidence';
+      controls.append(cloud,mode,more,sources);
       cloud.onclick=async()=>{
         const request=new AbortController();
         cloudRequest=request;
         cloud.disabled=button.disabled=true;
-        mode.textContent='DeepSeek 多头陈述、空头反驳、评审总结生成中…';
+        more.open=false;
+        mode.textContent='正在分析多空观点与分歧…';
         try {
           const response=await fetch(base+'/v2/research/debate',{
             method:'POST',headers:{'Content-Type':'application/json'},
@@ -122,20 +125,27 @@
           const data=await response.json();
           if(request.signal.aborted || !cloud.isConnected) return;
           if(!response.ok || !Array.isArray(data.replies) || data.replies.length!==3) {
-            mode.textContent=(data.error?.message||'服务暂不可用')+'，保留当前观点';
+            const messages={
+              409:'资讯已更新，请刷新行情后重新分析。',
+              429:'当前请求较多，请稍后再试。'
+            };
+            mode.textContent=messages[response.status] || 'AI 分析暂时不可用，请稍后重试。';
             return;
           }
           texts.forEach((p,i)=>p.textContent=data.replies[i]);
-          mode.textContent='DeepSeek · '+(data.cached?'缓存结果':'三轮辩论')+' · 请核实观点';
+          mode.textContent=`AI 生成 · 研判日期 ${row.day}`;
           cloud.hidden=more.hidden=true;
         } catch {
-          if(!request.signal.aborted && cloud.isConnected) mode.textContent='云端请求未完成，保留当前观点';
+          if(!request.signal.aborted && cloud.isConnected) mode.textContent='AI 分析未完成，请稍后重试。';
         } finally {
           if(cloudRequest===request) cloudRequest=null;
           cloud.disabled=button.disabled=false;
         }
       };
-      body.append(controls,cards,node('h4','事件关联图谱'),graph,evidence,node('small','连线表示文本汇总和同期对照，不代表因果。点击事件可核对原文。'));
+      const graphTitle=node('h4','事件关联图谱');
+      graphTitle.id='fusionEvidence';
+      graphTitle.tabIndex=-1;
+      body.append(controls,cards,graphTitle,graph,evidence,node('small','选择资讯可查看评分依据和原文。图中连线仅表示同期关联。'));
       button.onclick=async()=>{
         cloud.disabled=button.disabled=true;
         let model;
@@ -154,10 +164,10 @@
           }
           if(!button.isConnected) return;
           replies.forEach((v,i)=>texts[i].textContent=v);
-          mode.textContent='浏览器本地 AI · 仅基于量化指标，请核实';
+          mode.textContent=`本机 AI 生成 · 研判日期 ${row.day} · 仅使用量化指标`;
           more.hidden=true;
         } catch {
-          mode.textContent='本地模型不可用，保留规则推演';
+          mode.textContent='此浏览器暂不支持本机分析，当前显示规则分析。';
         } finally {
           if(model && model===session) session=null;
           if(model && button.isConnected) model.destroy();

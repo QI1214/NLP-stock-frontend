@@ -19,13 +19,13 @@
   const status = (id, message, error = false) => { text(id, message); el(id).classList.toggle('is-error', error); };
 
   async function request(path, signal) {
-    if (!base) throw Error('请在 config.js 中配置后端地址');
+    if (!base) throw Error('行情服务暂不可用，请稍后重试。');
     const timeout = AbortSignal.timeout(60000);
     const response = await fetch(base + '/v1/ashares' + path, {signal: signal ? AbortSignal.any([signal, timeout]) : timeout});
     const data = await response.json();
     if (!response.ok) throw Object.assign(Error(data.error?.message || `HTTP ${response.status}`),
       {status:response.status, retryAfter:data.error?.retry_after});
-    if (data.mock !== false) throw Error('行情接口未返回真实数据标识');
+    if (data.mock !== false) throw Error('暂时无法确认行情来源，请稍后刷新。');
     return data;
   }
 
@@ -134,7 +134,7 @@
     let period = el('realPeriod').value, adjust = el('realAdjust').value;
     if (period === '1') { adjust = 'none'; el('realAdjust').value = 'none'; }
     el('realAdjust').disabled = period === '1';
-    status('realChartStatus', '正在读取真实行情并计算技术指标…');
+    status('realChartStatus', '正在加载行情和技术指标…');
     text('realDataDetails', '正在更新行情数据说明…');
     if (!preserve) { historyData = null; clearChart('realCandle'); text('realSignals', ''); text('realFeatureSummary', ''); }
     try {
@@ -178,7 +178,7 @@
   async function loadFund(token, retry = true) {
     const attempt = ++flowAttempt;
     void loadSnapshot(token, attempt);
-    status('realFlowStatus', '正在获取真实资金流向…');
+    status('realFlowStatus', '正在加载资金流向…');
     try {
       const data = await request(`/${current}/fund-flow`, busy.signal);
       if (token !== generation || attempt !== flowAttempt) return;
@@ -347,7 +347,7 @@
       const response = await fetch(base + path, {...options, signal:AbortSignal.any([signal, AbortSignal.timeout(15000)])});
       const data = await response.json();
       if (!response.ok && !(path === '/intel/detail' && Array.isArray(data.items))) throw Error('资讯服务暂不可用');
-      return data;
+      return response.ok ? data : {...data, statusCode:response.status};
     };
     el('stockNewsLink').href = './news.html?query=' + symbol;
     list.replaceChildren();
@@ -360,11 +360,15 @@
       show(stored);
       let job = initial.job;
       if (!job) {
-        if (initial.error?.message) return report(initial.error.message + (stored.length ? ' · 显示已存资讯' : ''),true);
+        if (initial.error) {
+          const reason = initial.statusCode === 429 ? '资讯更新繁忙' : '暂时无法更新资讯';
+          const fallback = stored.length ? '当前显示上次获取的资讯。' : '请稍后刷新。';
+          return report(reason + '，' + fallback, true);
+        }
         throw Error('未提交');
       }
       if (job.cached) return report('近 15 分钟已更新 · 点击标题查看原文');
-      report('正在后台更新公告、新闻和研报并提取正文…');
+      report('正在更新公告、新闻和研报…');
       for (let i=0; i<60 && ['queued','running'].includes(job.state); i++) {
         await new Promise(resolve => setTimeout(resolve, Math.min(1000+i*500,5000)));
         if (!active()) return;
@@ -372,22 +376,22 @@
       }
       if (!active()) return;
       if (job.state === 'failed') throw Error('更新失败');
-      if (job.state !== 'succeeded') return report('后台仍在抓取，可稍后刷新查看。');
+      if (job.state !== 'succeeded') return report('资讯仍在更新，请稍后刷新。');
       void analyze();
       const result = await read('/intel/detail?query=' + symbol);
       if (!active()) return;
       if (!result.items.length) return report('暂无相关资讯，请稍后刷新。');
       show(result.items);
       const partial = job.result.source_errors?.length || job.result.content_errors?.length;
-      const persistence = job.persistence_warning ? ' · ' + job.persistence_warning : '';
-      report(`已显示 ${result.items.length} 条 · 新增入库 ${job.result.inserted} 条${partial ? ' · 部分来源或正文未获取' : ''}${persistence} · 点击标题查看原文`);
+      const persistence = job.persistence_warning ? ' · 本次更新暂未保存' : '';
+      report(`共 ${result.items.length} 条资讯${partial ? ' · 部分来源或正文未获取' : ''}${persistence} · 点击标题查看原文`);
     } catch {
       if (!active()) return;
-      if (stored.length) return report('更新暂未完成，保留已存资讯。',true);
+      if (stored.length) return report('更新暂未完成，当前显示上次获取的资讯。',true);
       try {
         const data = await request('/'+symbol+'/notices',signal);
         show(data.items);
-        report(data.items.length ? '资讯库暂不可用，当前仅显示公开公告。' : '暂无相关资讯。',true);
+        report(data.items.length ? '部分来源暂不可用，当前仅显示公告。' : '暂无相关资讯。',true);
       } catch { report('资讯暂未加载，请稍后刷新。',true); }
     }
   }
