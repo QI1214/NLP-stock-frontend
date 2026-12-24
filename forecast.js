@@ -112,10 +112,13 @@
         : '近 5 个交易日未匹配到资讯，本次文本特征为零。'));
     }
     prediction.append(node('p', `训练样本 ${data.trained} 个 · 有资讯的交易日 ${data.text_days} 天`));
+    if (Number.isFinite(data.fusion_weight)) prediction.append(node('p',
+      `本次预测权重 · 融合模型 ${percent(100*data.fusion_weight)} · 量价模型 ${percent(100*(1-data.fusion_weight))}`));
     if (data.partial) prediction.append(node('p', '历史公告获取不完整，已使用可用记录。'));
     grid.append(prediction, backtest(data.backtest));
     const method = node('details');
     method.append(node('summary', '模型、数据范围与回测规则'),
+      node('p', '根据此前最多 60 个有近期资讯且结果已知的样本，比较两个模型的概率平方误差，误差较小的模型权重较高。近 5 个交易日没有资讯时仅用量价模型。回测采用相同规则。'),
       node('p', '在线逻辑回归使用最近最多 320 根已收盘日线。输入包括日涨跌、5 日动量、距 MA5 的偏离、20 日量比，以及当日和近 5 日的标题数量与情绪。使用已收集的新闻、研报和公告，另补充最多 150 条历史公告。'),
       node('p', '以收盘为界，盘后或时间不明的消息顺延。每次只使用当时及此前的特征，观察到次日结果后再更新模型。至少 80 个训练样本、5 个资讯日且两类结果均出现后开始评估，展示最近最多 120 次样本外预测。'),
       node('p', '概率达到 50% 计为上涨，其他情况计为持平或下跌。与同样本的纯量价模型、此前较常见的方向对比。采用不复权行情，优先使用行情源涨跌幅。历史回测按现有资料的发布时间重建，可能受资料缺漏、修订和除权影响。'));

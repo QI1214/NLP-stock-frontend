@@ -112,7 +112,7 @@
       `本次获取：${data.fetched_at || '—'}`,
       '公开行情可能存在延迟，请以行情时间为准。',
       data.stale || data.component_stale ? '当前展示上次成功更新的数据。' : '',
-      data.fallback ? '本次由腾讯证券提供行情，多源行情已自动接续。' : '',
+      data.fallback ? `多源行情已自动接续。本次图表使用${data.source}。` : '',
       data.cache_warning ? '本次行情已加载，本地缓存暂未保存。' : ''
     ].filter(Boolean).join('\n'));
     text('realSignalNote', data.signal_note);
@@ -144,6 +144,9 @@
 
     } catch (error) {
       if (token !== generation || id !== historyRequest) return;
+      if (historyData && historyData.period !== 'day' && Date.now() - Date.parse(historyData.fetched_at) > 300000) {
+        historyData = null; clearChart('realCandle'); text('realSignals', ''); text('realFeatureSummary', ''); text('realExportStatus', '');
+      }
       text('realDataDetails', preserve && historyData ? `当前保留行情截至 ${historyData.data_as_of || '—'} 的数据，请稍后刷新。` : '当前暂无可用行情，请稍后刷新。');
       status('realChartStatus', preserve && historyData ? '行情暂未更新，当前保留上次行情，请核对日期后使用。' : '行情暂未加载，请稍后点击“刷新行情”重试。', true);
     }
@@ -189,14 +192,15 @@
         yAxis: {...axis, type: 'value', name: '净流入 / 万元'},
         dataZoom: [{type: 'inside', start: 50, end: 100}],
         series: [{name: '主力净流入', type: 'bar', data: items.map(b => ({value: b.main == null ? null : b.main / 1e4, itemStyle: {color: b.main >= 0 ? red : green}}))},
-          ...[['超大单', 'super_large', gold], ['大单', 'large', palette.blue], ['中单', 'medium', palette.violet], ['小单', 'small', palette.emerald]].map(([name, key, color]) =>
+          ...[['超大单', 'super_large', gold], ['大单', 'large', palette.blue], ['中单', 'medium', palette.violet], ['小单', 'small', palette.emerald]]
+            .filter(([, key]) => items.some(b => Number.isFinite(b[key]))).map(([name, key, color]) =>
             ({name, type: 'line', symbol: 'none', data: items.map(b => b[key] == null ? null : b[key] / 1e4), lineStyle: {color, width: 1}, itemStyle: {color}}))]}, true);
-      text('realFlowLatest', `最近交易日 ${items.at(-1).time} · 主力净流入 ${amount(items.at(-1).main)}元`);
+      text('realFlowLatest', `${items.at(-1).time} · ${data.fallback ? '同花顺大单' : '主力'}净流入 ${amount(items.at(-1).main)}元`);
       status('realFlowStatus', `${provenance(data)} · ${data.note}`);
     } catch (error) {
       if (token !== generation || attempt !== flowAttempt) return;
       clearChart('realFlow'); text('realFlowLatest', '');
-      status('realFlowStatus', '东方财富日资金明细暂不可用，可点击“刷新行情”重试。', true);
+      status('realFlowStatus', '日资金明细暂不可用，可点击“刷新行情”重试。', true);
       if (retry && (!error.status || error.status === 429 || error.status >= 500) && error.name !== 'AbortError' && typeof setTimeout === 'function') {
         const delay = Math.min(40, Math.max(1, Number(error.retryAfter) || 5));
         status('realFlowStatus', `日资金源连接中断，${delay} 秒后自动重试。`);
@@ -347,7 +351,8 @@
         if (!/^https?:\/\//i.test(item.url)) continue;
         const link = document.createElement('a');
         link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-        link.textContent = `【${labels[item.source] || '公告'}】${item.title} · ${item.published_at || '时间未提供'}`;
+        const date = (item.published_at || '时间未提供').replace(/ 00:00(?::00)?$/, '');
+        link.textContent = `【${labels[item.source] || '公告'}】${item.title}${item.report_date ? ' · 研报日期 ' + item.report_date : ''} · 平台发布 ${date}`;
         list.append(link);
       }
     };
