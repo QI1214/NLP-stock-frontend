@@ -54,7 +54,7 @@
       return box;
     }
     box.append(node('p', `${data.start} 至 ${data.end} · 命中 ${data.hits} / ${data.count} 次 · 其中 ${data.text_count} 次有近期资讯`));
-    const scores = [['融合模型', data.accuracy], ['仅用量价', data.price_accuracy], ['历史多数方向', data.majority_accuracy]];
+    const scores = [['融合模型（全样本）', data.accuracy], ['仅用量价', data.price_accuracy], ['历史多数方向', data.majority_accuracy]];
     for (const [label, value] of scores) {
       const line = node('div', '', 'fc-score');
       const rail = node('div', '', 'fc-rail');
@@ -68,6 +68,9 @@
     const comparison = Math.abs(diff) < 0.01 ? '与纯量价模型持平' :
       `比纯量价模型${diff > 0 ? '高' : '低'} ${Math.abs(diff).toFixed(1)} 个百分点`;
     box.append(node('p', `融合模型方向准确率${comparison}。概率误差（Brier 分数）${data.brier.toFixed(4)}，越低越好。`));
+    if (Number.isFinite(data.directional_accuracy)) {
+      box.append(node('p', `提高方向门槛后，明确方向样本准确率 ${percent(data.directional_accuracy)}，覆盖 ${percent(data.directional_coverage)}（${data.directional_count}/${data.count} 次）。接近 50% 的预测标记为“暂不判断”，不会计入该准确率。`));
+    }
     const details = node('details');
     const scroll = node('div', '', 'fc-scroll');
     const table = node('table');
@@ -78,8 +81,10 @@
     const body = node('tbody');
     for (const r of data.records) {
       const tr = node('tr');
-      const values = [r.as_of, r.target, r.probability.toFixed(2)+'%', r.predicted_up ? '上涨' : '未上涨',
-                      signed(r.change)+'%', r.correct ? '命中' : '未命中'];
+      const direction = r.direction_decisive ? (r.predicted_up ? '上涨' : '未上涨') : '暂不判断';
+      const outcome = r.direction_decisive ? (r.direction_correct ? '命中' : '未命中') : '未计入';
+      const values = [r.as_of, r.target, r.probability.toFixed(2)+'%', direction,
+                      signed(r.change)+'%', outcome];
       for (const value of values) tr.append(node('td', value));
       body.append(tr);
     }
@@ -107,7 +112,10 @@
       const rise = node('div');
       rise.style.width = data.probability + '%';
       track.append(rise);
-      prediction.append(odds, track, node('p', data.recent_titles
+      const directionText = data.direction === 'uncertain'
+        ? `当前方向信号较弱（距 50% 不足 ${data.decision_margin} 个百分点），暂不判断。`
+        : `模型方向为${data.direction === 'up' ? '上涨' : '持平或下跌'}。`;
+      prediction.append(odds, track, node('p', directionText), node('p', data.recent_titles
         ? `近 5 个交易日纳入 ${data.recent_titles} 条资讯标题。`
         : '近 5 个交易日没有符合预测条件的个股标题，本次仅用量价数据。'));
     }
@@ -121,7 +129,7 @@
       node('p', '根据此前最多 60 个有近期资讯且结果已知的样本，比较两个模型的概率平方误差，误差较小的模型权重较高。近 5 个交易日没有资讯时仅用量价模型。回测采用相同规则。'),
       node('p', '在线逻辑回归使用最近最多 320 根已收盘日线。输入包括日涨跌、5 日动量、距 MA5 的偏离、20 日量比，以及当日和近 5 日的标题数量与情绪。新闻标题需明确提及公司简称或代码。仅在正文提及个股的报道可供综合研判参考，不参与标题预测。另纳入个股研报和公告，并补充最多 150 条历史公告。'),
       node('p', '以收盘为界，盘后或时间不明的消息顺延。每次只使用当时及此前的特征，观察到次日结果后再更新模型。至少 80 个训练样本、5 个资讯日且两类结果均出现后开始评估，展示最近最多 120 次样本外预测。'),
-      node('p', '概率达到 50% 计为上涨，其他情况计为持平或下跌。与同样本的纯量价模型、此前较常见的方向对比。采用不复权行情，优先使用行情源涨跌幅。历史回测按现有资料的发布时间重建，可能受资料缺漏、修订和除权影响。'));
+      node('p', '全样本方向准确率以 50% 为分类边界，并与同样本的纯量价模型、此前较常见的方向对比。另将距 50% 至少 7.5 个百分点作为明确方向，单独报告该子集准确率和覆盖率。采用不复权行情，优先使用行情源涨跌幅。历史回测按现有资料的发布时间重建，可能受资料缺漏、修订和除权影响。'));
     panel.append(grid, method);
     selectDay(selectedDay);
   }
