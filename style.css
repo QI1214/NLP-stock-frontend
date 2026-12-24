@@ -253,3 +253,15 @@ dialog::backdrop, [popover]::backdrop { background: rgba(2,6,12,.72); -webkit-ba
 }
 @media (max-width:380px) { .stock-grid { grid-template-columns: 1fr; } .top-actions { gap: 8px; } .content { padding-inline: 14px; } .card-price { font-size: 23px; } }
 @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* Status badges keep source provenance distinct from demo and local-only states. */
+.live-badge, .local-badge, .neutral-badge { display: inline-flex; align-items: center; width: fit-content; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 5px; font: 9px/1.5 var(--mono); letter-spacing: .3px; }
+.live-badge { color: var(--mint); border-color: var(--accent-border); background: var(--accent-soft); }
+.local-badge { color: var(--blue); border-color: rgba(96,165,250,.25); background: rgba(96,165,250,.08); }
+.neutral-badge { color: var(--text-secondary); background: rgba(180,205,240,.06); }
+@media (max-width:760px) {
+  .sidebar { scroll-snap-type: x proximity; }
+  .sidebar .nav-item { scroll-snap-align: start; }
+  .topbar { min-height: var(--topbar-height); }
+  .page-heading > .live-badge, .page-heading > .local-badge, .page-heading > .neutral-badge { margin-top: 2px; }
+  .explore-table-wrap { -webkit-overflow-scrolling: touch; }
+}
