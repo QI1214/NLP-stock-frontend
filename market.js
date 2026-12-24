@@ -286,12 +286,23 @@
     if (displayedReport?.symbol !== symbol) {
       displayedReport = null;
       window.FusionLab?.reset();
+      window.ForecastView?.reset();
       panel.replaceChildren();
       text('fusionSummary','正在匹配资讯与已收盘日线…');
     }
     let revision = 0;
+    async function forecast(version) {
+      if (!window.ForecastView) return;
+      try {
+        const data = await request('/'+symbol+'/forecast',signal);
+        if (active() && revision === version) window.ForecastView.show(data);
+      } catch {
+        if (active() && revision === version) window.ForecastView.unavailable();
+      }
+    }
     async function analyze() {
       const version = ++revision;
+      void forecast(version);
       try {
         const data = await request('/'+symbol+'/report',signal);
         if (!active() || version !== revision) return;

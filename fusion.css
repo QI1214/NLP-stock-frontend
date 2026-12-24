@@ -50,3 +50,38 @@
   .fl-head {gap:8px 14px}
   .fl-head small {flex-basis:100%;order:3}
 }
+
+#stockForecast {container-type:inline-size;scroll-margin-top:calc(var(--topbar-height) + 16px)}
+#forecastContent,.fc-study {font-size:13px;color:var(--text-secondary);line-height:1.75;font-variant-numeric:tabular-nums}
+#forecastContent h4,.fc-study h4 {font-size:15px;color:var(--text);margin:0}
+#forecastContent p,.fc-study p {margin:8px 0;color:var(--muted)}
+.fc-grid {display:grid;grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);gap:28px;margin:14px 0}
+.fc-study,.fc-prediction {background:var(--surface-inset);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.fc-study {margin-top:16px}
+#fusionDebate .fc-study h4 {margin:0}
+.fc-odds,.fc-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.fc-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}
+.fc-value strong {font-size:20px;display:block;line-height:1.5}
+.fc-odds strong {font-size:clamp(21px,3.6cqi,34px)}
+.fc-odds .fc-value:last-child {text-align:right}
+.fc-up {color:var(--red)}
+.fc-down {color:var(--green)}
+.fc-highlight {color:var(--blue)}
+.fc-rail {height:7px;border-radius:7px;background:var(--line-strong);overflow:hidden}
+.fc-rail>div {height:100%;background:var(--muted)}
+.fc-prediction .fc-rail {background:var(--green);margin-bottom:18px}
+.fc-prediction .fc-rail>div {background:var(--red)}
+.fc-score {display:grid;grid-template-columns:88px 1fr 54px;align-items:center;gap:10px;padding:4px 0}
+.fc-score strong {text-align:right}
+.fc-score:first-of-type .fc-rail>div {background:var(--blue)}
+.fc-test {min-width:0}
+.fc-study summary,#forecastContent summary {cursor:pointer;color:var(--mint);padding:6px 0}
+.fc-scroll {overflow:auto;max-height:300px}
+.fc-scroll table {width:100%;white-space:nowrap;font-size:12px;border-collapse:collapse}
+.fc-scroll th,.fc-scroll td {padding:7px 10px;text-align:right;border-bottom:1px solid var(--line)}
+.fc-scroll th {position:sticky;top:0;background:var(--panel2);color:var(--text)}
+@container (max-width:720px) {
+  .fc-grid {grid-template-columns:minmax(0,1fr);gap:18px}
+  .fc-metrics {grid-template-columns:1fr 1fr}
+  .fc-metrics .fc-value:last-child {grid-column:1/-1}
+}

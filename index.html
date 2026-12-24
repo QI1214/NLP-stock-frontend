@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./style.css?v=14" />
   <link rel="stylesheet" href="./interactions.css?v=19" />
   <link rel="stylesheet" href="./market.css?v=4" />
-  <link rel="stylesheet" href="./fusion.css?v=3" />
+  <link rel="stylesheet" href="./fusion.css?v=4" />
 </head>
 <body data-page="overview">
   <div class="shell">
@@ -27,7 +27,7 @@
         <div class="index-grid" id="indexGrid"><div class="loading-card">正在加载市场概览…</div></div>
         <div class="breadth-row hidden" id="breadthRow" hidden></div>
         <div class="ticker-strip" id="tickerStrip"><div class="ticker-loading">正在连接市场行情…</div></div>
-        <section class="detail-section dashboard-inline-detail hidden" id="dashboardInlineDetail" aria-busy="false"><p class="inline-query-status" id="inlineQueryStatus" role="status" aria-live="polite"></p><div class="detail-heading"><div><span class="detail-kicker">STOCK DETAIL · QUOTE</span><h2 id="inlineDetailName"></h2></div><div class="detail-actions"><a class="fl-jump" href="#fusionDebate">综合研判与 AI 辩论 ↓</a><button id="inlineDetailWatchToggle" class="outline-button" data-toggle-watch="">☆ 加入自选</button><span class="live-pill mock-pill">公开行情</span></div></div><div class="detail-overview"><div><span class="detail-symbol" id="inlineDetailSymbol"></span><strong id="inlineDetailPrice"></strong><span class="detail-change" id="inlineDetailChange"></span></div><span class="exchange-tag" id="inlineDetailExchange"></span></div><div id="legacyInlineChart"><div class="chart-wrap"><div class="chart-meta"><span>价格走势 <span>/ 前复权日线 · 交易日</span></span></div><div id="inlineDetailChart" class="chart"></div></div></div><section id="realMarket" class="real-market hidden" aria-label="个股K线与技术指标"><p id="realQuoteStatus" class="market-status" aria-live="polite"></p>
+        <section class="detail-section dashboard-inline-detail hidden" id="dashboardInlineDetail" aria-busy="false"><p class="inline-query-status" id="inlineQueryStatus" role="status" aria-live="polite"></p><div class="detail-heading"><div><span class="detail-kicker">STOCK DETAIL · QUOTE</span><h2 id="inlineDetailName"></h2></div><div class="detail-actions"><a class="fl-jump" href="#fusionDebate">综合研判与 AI 辩论 ↓</a><a class="fl-jump" href="#stockForecast">预测与回测 ↓</a><button id="inlineDetailWatchToggle" class="outline-button" data-toggle-watch="">☆ 加入自选</button><span class="live-pill mock-pill">公开行情</span></div></div><div class="detail-overview"><div><span class="detail-symbol" id="inlineDetailSymbol"></span><strong id="inlineDetailPrice"></strong><span class="detail-change" id="inlineDetailChange"></span></div><span class="exchange-tag" id="inlineDetailExchange"></span></div><div id="legacyInlineChart"><div class="chart-wrap"><div class="chart-meta"><span>价格走势 <span>/ 前复权日线 · 交易日</span></span></div><div id="inlineDetailChart" class="chart"></div></div></div><section id="realMarket" class="real-market hidden" aria-label="个股K线与技术指标"><p id="realQuoteStatus" class="market-status" aria-live="polite"></p>
   <section id="realChartPanel" class="real-panel">
     <div class="real-panel-heading"><h3>量价与趋势<span>PRICE ACTION</span></h3><div class="market-tools"><label><input id="realAuto" type="checkbox">30 秒刷新</label><button id="realRefresh" class="outline-button" type="button">刷新行情</button><span id="realExportStatus"></span><button id="realCSV" class="outline-button" type="button">导出 CSV</button><button id="realFullscreen" class="outline-button" type="button">⛶ 全屏</button></div></div>
     <div class="chart-controls"><label>周期<select id="realPeriod"><option value="day">日 K</option><option value="1">1 分钟 / 分时</option><option value="5">5 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">60 分钟</option></select></label><label>价格<select id="realAdjust"><option value="none">不复权</option><option value="qfq">前复权</option><option value="hfq">后复权</option></select></label><label><input id="realMA" type="checkbox" checked>MA 5/10/20/60</label><label><input id="realBOLL" type="checkbox" checked>BOLL 20,2</label><label>副图<select id="realOscillator"><option value="macd">MACD 12,26,9</option><option value="rsi">RSI 14</option></select></label></div>
@@ -52,6 +52,10 @@
 <div id="fusionLab"></div>
 <details class="fl-history"><summary>按交易日查阅资讯与评分</summary><div id="fusionDays" style="max-height:340px;overflow:auto"></div></details>
 <details style="font-size:13px;margin-top:12px"><summary style="cursor:pointer">评分与时间对齐规则</summary>最近 500 条资讯与近 20 个已收盘交易日配对。公告优先用源记录的发布时间。北京时间 15 点起或只有日期的资讯顺延至下一交易日，休市日顺延。标题命中正负词计 ±2 分，正文或摘要前 600 字计 ±1 分，同词只计一次，忽略直接否定词组。单篇限 ±3 分，当日均分除以 3 再乘 100。零分也可能代表未命中。采用不复权日线，优先使用行情源的涨跌幅，缺失时按相邻收盘价计算。研判描述同期关联。</details>
+</section>
+<section class="real-panel" id="stockForecast" tabindex="-1" aria-labelledby="forecastTitle">
+<div class="real-panel-heading"><h3 id="forecastTitle">趋势预测与回测<span>文本情绪 × 量价特征</span></h3></div>
+<div id="forecastContent"><p>正在加载历史数据…</p></div>
 </section>
 <section class="real-panel"><div class="real-panel-heading"><h3>相关资讯<span>COMPANY NEWS</span></h3><a id="stockNewsLink" class="outline-button" href="./news.html">查看全部资讯 →</a></div><p id="stockNewsStatus" class="market-status" role="status"></p><div id="stockNewsItems" class="saved-history"></div></section>
 </section>
@@ -87,8 +91,9 @@
   <script src="./theme.js?v=1"></script>
   <script src="./sidebar.js?v=17"></script>
   <script src="./vendor/echarts.min.js?v=5.6.0"></script>
-  <script src="./fusion.js?v=6"></script>
-  <script src="./market.js?v=25"></script>
+  <script src="./forecast.js?v=1"></script>
+  <script src="./fusion.js?v=7"></script>
+  <script src="./market.js?v=26"></script>
   <script src="./data-transfer.js?v=1"></script>
   <script src="./app.js?v=36"></script>
 </body>

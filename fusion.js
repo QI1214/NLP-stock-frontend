@@ -146,6 +146,10 @@
       graphTitle.id='fusionEvidence';
       graphTitle.tabIndex=-1;
       body.append(controls,cards,graphTitle,graph,evidence,node('small','选择资讯可查看评分依据和原文。图中连线仅表示同期关联。'));
+      const study=node('div','','fc-study');
+      study.id='eventEffect';
+      body.append(study);
+      window.ForecastView?.selectDay(row.day);
       button.onclick=async()=>{
         cloud.disabled=button.disabled=true;
         let model;
